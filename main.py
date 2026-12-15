@@ -1,0 +1,67 @@
+DRIVERS = [
+    "Karel Lukeš",
+    "Lukáš Milek",
+    "Jakub Müller",
+    "Luke Kulich",
+    "Hynek Horký",
+    "Honza Jelínek",
+    "Richard Žáček",
+    "Kristián Kaňok",
+    "Jakub Motyka",
+    "Kryštof Jurda",
+    "Martin Kratochvíl",
+    "Miroslav Michna",
+]
+
+DRIVER_NUMS_DISPLAY = {
+    "Karel Lukeš": "1",
+    "Lukáš Milek": "15",
+    "Jakub Müller": "37",
+    "Luke Kulich": "24",
+    "Hynek Horký": "31",
+    "Honza Jelínek": "77",
+    "Richard Žáček": "08",
+    "Kristián Kaňok": "42",
+    "Jakub Motyka": "55",
+    "Kryštof Jurda": "19",
+    "Martin Kratochvíl": "56",
+    "Miroslav Michna": "23",
+}
+
+DRIVER_NUMS = {
+    "Karel Lukeš": 1,
+    "Lukáš Milek": 15,
+    "Jakub Müller": 37,
+    "Luke Kulich": 24,
+    "Hynek Horký": 31,
+    "Honza Jelínek": 77,
+    "Richard Žáček": 8,
+    "Kristián Kaňok": 42,
+    "Jakub Motyka": 55,
+    "Kryštof Jurda": 19,
+    "Martin Kratochvíl": 56,
+    "Miroslav Michna": 23,
+}
+
+TEAMS = {
+    "Karel Lukeš": "Helios Racing",
+    "Lukáš Milek": "Starr Racing",
+    "Jakub Müller": "Monster Energy Racing",
+    "Luke Kulich": "Team K-Tech",
+    "Hynek Horký": "Helios Racing",
+    "Honza Jelínek": "Starr Racing",
+    "Richard Žáček": "Team K-Tech",
+    "Kristián Kaňok": "Zenith Motorsport",
+    "Jakub Motyka": "Pinnacle Motorsport",
+    "Kryštof Jurda": "Pinnacle Motorsport",
+    "Martin Kratochvíl": "Monster Energy Racing",
+    "Miroslav Michna": "Zenith Motorsport",
+}
+
+CAR_MODEL = "Tatuus F4-T421"
+
+
+RACE = {"track": "Autodrom Most", "season": 6, "races": [3, 4]}
+
+FEATURE_RACE_GRID = [1, 15, 37, 24, 31, 77, 8]
+SPRINT_RACE_GRID = [8, 77, 31, 24, 37, 15, 1]

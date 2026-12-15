@@ -1,0 +1,71 @@
+# Liga graphics – race start video
+
+Renders the race-start broadcast graphic (title card + starting grid) as a video with [Manim](https://www.manim.community/).
+
+## Setup (once)
+
+```sh
+uv venv .venv                     # skip if .venv already exists
+uv pip install --python .venv/bin/python manim pillow numpy scipy scikit-image
+```
+
+You also need `ffmpeg` on your PATH. The fonts (Barlow Condensed, Quantico, Oxanium) live in `fonts/` and are picked up automatically; nothing is installed system-wide.
+
+## Before each race weekend
+
+Edit the globals in `main.py`:
+
+| Variable            | What it is                                                         |
+| ------------------- | ------------------------------------------------------------------ |
+| `DRIVERS`           | Full names, `"First Last"`                                         |
+| `DRIVER_NUMS`       | Driver name → car number                                           |
+| `DRIVER_NUMS_DISPLAY` | Driver name → car number as shown on screen (e.g. `"08"`, `"1"`) |
+| `RACE`              | `track`, `season`, and `races` = season race numbers `[feature, sprint]` |
+| `FEATURE_RACE_GRID` | Car numbers in grid order (P1 first) for the feature race         |
+| `SPRINT_RACE_GRID`  | Same for the sprint race                                           |
+
+Optional extras (add to `main.py` if you want them):
+
+```python
+TEAMS = {"Karel Lukeš": "Gatito Racing", ...}  # shown under the name (default: surname)
+CAR_MODEL = "Tatuus F4"                        # one model for everyone (default: "Formula 4")
+CAR_MODELS = {1: "Tatuus F4", ...}             # or per car number
+```
+
+### Assets (`assetts/`)
+
+- `<car number>.jpg` – side shot of each car on a white background, nose facing **left**
+  (e.g. `77.jpg`). The white background is removed automatically; the cleaned
+  images are cached in `build/cars/` and rebuilt whenever the jpg changes.
+- `map.png` – track outline on a transparent background. Replace it when the track changes.
+
+Every number in the grids needs a matching jpg.
+
+## Rendering
+
+```sh
+# full quality, 1080p60
+.venv/bin/manim -qh race_start.py FeatureRaceStart SprintRaceStart
+
+# quick low-res preview
+.venv/bin/manim -ql race_start.py FeatureRaceStart
+```
+
+Output lands in `media/videos/race_start/<quality>/FeatureRaceStart.mp4` (and `SprintRaceStart.mp4`).
+A full-quality render of both takes ~2–3 minutes.
+
+Add `-p` to open the video when it's done.
+
+## Tweaking
+
+Constants at the top of `race_start.py`:
+
+- `TITLE_HOLD`, `ROW_HOLD` – seconds the title card / each grid row stays on screen
+- `CAR_HEIGHT`, `CAR_NOSE_X`, `CAR_GROUND` – car size and position inside its card
+- `C` – colour palette; `LEAGUE` – league name in the header
+
+## Troubleshooting
+
+- **Text in the wrong font** – Manim caches rendered text. Delete `media/texts/` and render again.
+- **Car has leftover white patches or missing parts** – delete its PNG from `build/cars/` after
+  replacing the jpg; the background removal expects a plain white/light-grey backdrop.
