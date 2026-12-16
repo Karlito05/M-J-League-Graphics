@@ -56,6 +56,30 @@ A full-quality render of both takes ~2–3 minutes.
 
 Add `-p` to open the video when it's done.
 
+## Race results & championship standings
+
+```sh
+.venv/bin/manim -qh results.py FeatureResults SprintResults
+```
+
+- `FeatureResults` – feature race results, then a smooth transition straight into the
+  sprint race start (title card + starting grid), all in one video
+- `SprintResults` – sprint race results, then a transition into the championship standings
+- `ChampionshipStandings` – the standings on their own
+
+Data in `main.py`:
+
+| Variable                 | What it is                                              |
+| ------------------------ | ------------------------------------------------------- |
+| `FEATURE_RACE_RESULTS`   | Car numbers in finishing order (winner first)           |
+| `SPRINT_RACE_RESULTS`    | Same for the sprint race                                |
+| `CHAMPIONSHIP_STANDINGS` | Driver name → points after both races (sorted for you)  |
+
+The top three get podium cards with their car; everyone else is listed on the right.
+When there are more drivers than fit (4 rows in the results, 5 in the standings) the
+list scrolls up a full page (4 or 5 rows) at a time. Timing constants are at the top of `results.py`
+(`HOLD`, `SCROLL_TIME`, `SCROLL_HOLD`, `END_HOLD`).
+
 ## Overlays (replay bug, penalty bug, onboard name strap)
 
 ```sh

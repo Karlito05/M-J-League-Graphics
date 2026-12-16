@@ -314,11 +314,15 @@ class CarPanel(ImageMobject):
     """Card image area: striped panel + car, re-composited each frame so the car
     can slide in while being clipped by the panel edges."""
 
-    def __init__(self, num, w=848, h=309, **kw):
+    def __init__(
+        self, num, w=848, h=309, nose=CAR_NOSE_X, height=CAR_HEIGHT, ground=CAR_GROUND, **kw
+    ):
         self.w, self.h = w, h
         bg = _layer(w, h, rgb(C["card_img"]))
-        b1 = [(373, 0), (w, 0), (w, h), (243, h)]
-        b2 = [(785, 0), (w, 0), (w, h), (655, h)]
+        # band tops scale with the width, the slant stays the same for any height
+        s = 130 / 309 * h
+        b1 = [(w * 373 / 848, 0), (w, 0), (w, h), (w * 373 / 848 - s, h)]
+        b2 = [(w * 785 / 848, 0), (w, 0), (w, h), (w * 785 / 848 - s, h)]
         _poly(bg, b1, rgb(C["card_band"]))
         _poly(bg, b2, rgb(C["card_band2"]))
         bg.alpha_composite(
@@ -327,12 +331,12 @@ class CarPanel(ImageMobject):
         self.bg = _done(bg, w, h)[..., :3].astype(np.float32)
 
         car = processed_car(num)
-        ch = round(h * CAR_HEIGHT)
+        ch = round(h * height)
         cw = round(car.width * ch / car.height)
         car = car.convert("RGBa").resize((cw, ch), Image.LANCZOS).convert("RGBA")
         c = np.asarray(car).astype(np.float32)
         self.car_rgb, self.car_a = c[..., :3], c[..., 3:] / 255
-        self.cx, self.cy = round(w * CAR_NOSE_X), round(h * CAR_GROUND) - ch
+        self.cx, self.cy = round(w * nose), round(h * ground) - ch
 
         super().__init__(self.render(0, 1), **kw)
         self.stretch_to_fit_width(w * U).stretch_to_fit_height(h * U)
@@ -388,6 +392,39 @@ def car_no(num):
 
 def two(n):
     return f"{n:02d}"
+
+
+def short_name(driver):
+    """First name; full name if another driver shares it.
+    Anything that isn't in DRIVERS is shown exactly as written."""
+    if driver not in data.DRIVERS:
+        return driver
+    first = driver.split()[0]
+    same = [d for d in data.DRIVERS if d.split()[0] == first]
+    return first if len(same) == 1 else driver
+
+
+def meta_row(season_race):
+    """'SEASON 6 / RACE 3' in the top right corner."""
+    return mono_row(
+        [f"SEASON {data.RACE['season']}", "/", f"RACE {season_race}"],
+        18,
+        C["text"],
+        1828,
+        109,
+        "r",
+    )
+
+
+def make_header(season_race):
+    """League mark, season/race and the rule under them: shared by every full-screen graphic."""
+    return VGroup(
+        poly([(92, 113), (105, 113), (120, 82), (107, 82)], C["accent"]),
+        poly([(108, 113), (121, 113), (136, 82), (123, 82)], C["accent"]),
+        place(label(LEAGUE, "brand", 28, C["text"]), 154, 110),
+        meta_row(season_race),
+        hline(92, 1828, 137, C["line"]),
+    )
 
 
 class Card:
@@ -459,57 +496,57 @@ class RaceStart(Scene):
 
     def construct(self):
         self.camera.background_color = C["bg"]
-        grid = [data.FEATURE_RACE_GRID, data.SPRINT_RACE_GRID][self.RACE_INDEX]
-        rows = [grid[i : i + 2] for i in range(0, len(grid), 2)]
-        track = data.RACE["track"].upper()
-        zavod = f"ZÁVOD {self.RACE_INDEX + 1}"
-        season_race = data.RACE["races"][self.RACE_INDEX]
+        play_race_start(self, self.RACE_INDEX)
 
-        # ---------------- persistent header ----------------
+
+def play_race_start(scene, idx, carry=None):
+    """Title card + starting grid for race `idx` (0 = feature, 1 = sprint).
+
+    carry = (gbg, header, exit_anim, leftovers) continues from another graphic that is
+    on screen over the grid background `gbg` with `header` showing: exit_anim plays as
+    the title card comes in, then `leftovers` are removed from the scene."""
+    grid = [data.FEATURE_RACE_GRID, data.SPRINT_RACE_GRID][idx]
+    rows = [grid[i : i + 2] for i in range(0, len(grid), 2)]
+    track = data.RACE["track"].upper()
+    zavod = f"ZÁVOD {idx + 1}"
+    season_race = data.RACE["races"][idx]
+
+    # ---------------- persistent header ----------------
+    base = frame_image(title_base())
+    # fixed layer order: grid bg < title bg < bands < everything else (z 0)
+    base.set_z_index(-2)
+    if carry is None:
         gbg = frame_image(grid_background())
-        base = frame_image(title_base())
-        # fixed layer order: grid bg < title bg < bands < everything else (z 0)
         gbg.set_z_index(-3)
-        base.set_z_index(-2)
-        self.add(gbg, base)  # grid background waits underneath the title background
-        header = VGroup(
-            poly([(92, 113), (105, 113), (120, 82), (107, 82)], C["accent"]),
-            poly([(108, 113), (121, 113), (136, 82), (123, 82)], C["accent"]),
-            place(label(LEAGUE, "brand", 28, C["text"]), 154, 110),
-            mono_row(
-                [f"SEASON {data.RACE['season']}", "/", f"RACE {season_race}"],
-                18,
-                C["text"],
-                1828,
-                109,
-                "r",
-            ),
-            hline(92, 1828, 137, C["line"]),
-        )
+        scene.add(gbg, base)  # grid background waits underneath the title background
+        header = make_header(season_race)
+    else:
+        gbg, header, exit_anim, leftovers = carry
 
-        # ---------------- title card ----------------
-        # each band on its own fixed layer (darkest at the back) so animation order can't restack them
-        bands = [
-            frame_image(b).set_z_index(-1 + 0.1 * k)
-            for k, b in enumerate(title_bands())
-        ]
-        name = label(track, "display", 128, C["text"])
-        if name.width > 880 * U:  # long track names: shrink to fit beside the map
-            name = label(track, "display", 128 * 880 * U / name.width, C["text"])
-        place(name, 90, 578)
-        tag_txt = place(label(zavod, "brand", 24, C["text"]), 110, 672)
-        tag_box = rect(92, 634, 92 + tag_txt.width / U + 36, 690, C["accent"])
-        footer = VGroup(
-            hline(92, 1828, 967, C["line"]),
-            mono_row(["NEXT", "/", "STARTING GRID"], 15, C["dim"], 1828, 1007, "r"),
-        )
-        track_line = track_path(1170, 330, 1840, 720)
-        track_line.set_stroke(C["text"], width=7).set_fill(opacity=0)
-        track_line.set_stroke(C["bg"], width=14, background=True)
+    # ---------------- title card ----------------
+    # each band on its own fixed layer (darkest at the back) so animation order can't restack them
+    bands = [
+        frame_image(b).set_z_index(-1 + 0.1 * k)
+        for k, b in enumerate(title_bands())
+    ]
+    name = label(track, "display", 128, C["text"])
+    if name.width > 880 * U:  # long track names: shrink to fit beside the map
+        name = label(track, "display", 128 * 880 * U / name.width, C["text"])
+    place(name, 90, 578)
+    tag_txt = place(label(zavod, "brand", 24, C["text"]), 110, 672)
+    tag_box = rect(92, 634, 92 + tag_txt.width / U + 36, 690, C["accent"])
+    footer = VGroup(
+        hline(92, 1828, 967, C["line"]),
+        mono_row(["NEXT", "/", "STARTING GRID"], 15, C["dim"], 1828, 1007, "r"),
+    )
+    track_line = track_path(1170, 330, 1840, 720)
+    track_line.set_stroke(C["text"], width=7).set_fill(opacity=0)
+    track_line.set_stroke(C["bg"], width=14, background=True)
 
-        for b in bands:
-            b.shift(RIGHT * 1100 * U)
-        self.play(
+    for b in bands:
+        b.shift(RIGHT * 1100 * U)
+    if carry is None:
+        scene.play(
             FadeIn(header, shift=DOWN * 20 * U),
             LaggedStart(
                 *[b.animate.shift(LEFT * 1100 * U) for b in bands], lag_ratio=0.12
@@ -517,124 +554,140 @@ class RaceStart(Scene):
             run_time=1.1,
             rate_func=rate_functions.ease_out_cubic,
         )
-        self.play(
-            FadeIn(name, shift=RIGHT * 80 * U),
-            GrowFromEdge(tag_box, LEFT),
-            FadeIn(tag_txt, shift=RIGHT * 30 * U),
-            FadeIn(footer),
-            Create(track_line, run_time=2.0, rate_func=rate_functions.ease_in_out_sine),
-            run_time=0.8,
-            rate_func=rate_functions.ease_out_cubic,
-        )
-        self.wait(TITLE_HOLD)
-
-        # ---------------- transition to grid ----------------
-        sub = mono_row([track, "/", zavod], 17, C["soft"], 92, 195)
-        title = place(label("STARTING GRID", "display", 70, C["text"]), 92, 285)
-        badge = VGroup(
-            rect(1604, 212, 1828, 281, C["badge"]),
-            rect(1604, 212, 1609, 281, C["accent"]),
-        )
-        # grid order: two rows like a real grid. Odd positions on the front (top) row, even
-        # positions on the back row, shifted half a slot so each sits under a gap.
-        # "GRID" lines up with the front row, "ORDER" with the back row.
-        cw, chh, step = 104, 40, 136  # chip width / height, spacing within a row
-        front, back = 925, 977  # row tops (12 px gap between rows)
-        bottom = VGroup(
-            hline(92, 1828, 905, C["line"]),
-            place(label("GRID", "mono", 15, C["soft"], 0.14), 92, front + 27),
-            place(label("ORDER", "mono", 15, C["soft"], 0.14), 92, back + 27),
-        )
-        chips = []
-        for i, num in enumerate(grid):
-            x = 200 + (i // 2) * step + (i % 2) * step / 2
-            y = front if i % 2 == 0 else back
-            box = rect(x, y, x + cw, y + chh, C["chip"])
-            pos_txt = place(
-                label(str(i + 1), "mono", 14, C["soft"], 0.1), x + 12, y + 27
-            )  # bold position
-            num_txt = place(
-                label(f"/ {car_no(num)}", "mono_reg", 13, C["soft"], 0.1),
-                pos_txt.get_right()[0] / U + 960 + 9,
-                y + 27,
-            )
-            txt = VGroup(pos_txt, num_txt)
-            chips.append(VGroup(box, txt))
-
-        ease_in, ease_out = rate_functions.ease_in_quad, rate_functions.ease_out_cubic
-        title_out = AnimationGroup(
-            FadeOut(
-                VGroup(name, tag_box, tag_txt), shift=LEFT * 60 * U, rate_func=ease_in
-            ),
-            FadeOut(track_line, shift=RIGHT * 120 * U, rate_func=ease_in),
-            FadeOut(footer, rate_func=ease_in),
-            # each band travels just far enough to clear the frame, so the narrow light
-            # bands slide visibly instead of shooting off in a couple of frames
+    else:
+        # swap the race number in the header while the title card slides in
+        ease = rate_functions.ease_out_cubic
+        new_meta = meta_row(season_race)
+        title_in = AnimationGroup(
+            FadeIn(base, rate_func=rate_functions.smooth),
+            FadeOut(header[3], shift=UP * 12 * U, rate_func=ease),
+            FadeIn(new_meta, shift=UP * 12 * U, rate_func=ease),
             LaggedStart(
-                *[
-                    b.animate(rate_func=rate_functions.ease_in_sine).shift(
-                        RIGHT * d * U
-                    )
-                    for b, d in zip(reversed(bands), (420, 480, 800, 1030))
-                ],
-                lag_ratio=0.1,
+                *[b.animate(rate_func=ease).shift(LEFT * 1100 * U) for b in bands],
+                lag_ratio=0.12,
             ),
-            FadeOut(base, rate_func=rate_functions.smooth),
-            run_time=1.2,
+            run_time=1.1,
         )
-        grid_in = AnimationGroup(
-            FadeIn(sub, shift=UP * 20 * U, rate_func=ease_out),
-            FadeIn(title, shift=UP * 30 * U, rate_func=ease_out),
-            FadeIn(badge, shift=LEFT * 30 * U, rate_func=ease_out),
-            FadeIn(bottom, rate_func=ease_out),
-            LaggedStart(
-                *[FadeIn(c, shift=UP * 10 * U, rate_func=ease_out) for c in chips],
-                lag_ratio=0.08,
-            ),
-            run_time=0.8,
-        )
-        self.play(LaggedStart(title_out, grid_in, lag_ratio=0.55))
-        self.remove(*bands, base)
+        scene.play(LaggedStart(exit_anim, title_in, lag_ratio=0.45))
+        scene.remove(*leftovers)
+    scene.play(
+        FadeIn(name, shift=RIGHT * 80 * U),
+        GrowFromEdge(tag_box, LEFT),
+        FadeIn(tag_txt, shift=RIGHT * 30 * U),
+        FadeIn(footer),
+        Create(track_line, run_time=2.0, rate_func=rate_functions.ease_in_out_sine),
+        run_time=0.8,
+        rate_func=rate_functions.ease_out_cubic,
+    )
+    scene.wait(TITLE_HOLD)
 
-        # ---------------- rows ----------------
-        row_txt = None
-        pos = 0
-        for r, row in enumerate(rows):
-            cards = [
-                Card(x0, pos + k + 1, num)
-                for k, (x0, num) in enumerate(zip((92, 980), row))
-            ]
-            new_row = place(
-                label(f"ROW {two(r + 1)}", "display", 40, C["text"]), 1716, 266, "c"
-            )
-            swaps = [FadeIn(new_row, shift=UP * 20 * U)]
-            if row_txt:
-                swaps.append(FadeOut(row_txt, shift=UP * 20 * U))
-            chip_anims = []
-            for i, c in enumerate(chips):
-                on = pos <= i < pos + len(row)
-                chip_anims += [
-                    c[0].animate.set_fill(C["accent2"] if on else C["chip"]),
-                    c[1].animate.set_color(C["text"] if on else C["soft"]),
-                ]
-            self.play(
-                LaggedStart(*[c.animate_in(1.1) for c in cards], lag_ratio=0.15),
-                *swaps,
-                *chip_anims,
-                run_time=1.25,
-            )
-            self.wait(ROW_HOLD)
-            if r < len(rows) - 1:
-                self.play(
-                    LaggedStart(*[c.animate_out(0.45) for c in cards], lag_ratio=0.1)
+    # ---------------- transition to grid ----------------
+    sub = mono_row([track, "/", zavod], 17, C["soft"], 92, 195)
+    title = place(label("STARTING GRID", "display", 70, C["text"]), 92, 285)
+    badge = VGroup(
+        rect(1604, 212, 1828, 281, C["badge"]),
+        rect(1604, 212, 1609, 281, C["accent"]),
+    )
+    # grid order: two rows like a real grid. Odd positions on the front (top) row, even
+    # positions on the back row, shifted half a slot so each sits under a gap.
+    # "GRID" lines up with the front row, "ORDER" with the back row.
+    cw, chh, step = 104, 40, 136  # chip width / height, spacing within a row
+    front, back = 925, 977  # row tops (12 px gap between rows)
+    bottom = VGroup(
+        hline(92, 1828, 905, C["line"]),
+        place(label("GRID", "mono", 15, C["soft"], 0.14), 92, front + 27),
+        place(label("ORDER", "mono", 15, C["soft"], 0.14), 92, back + 27),
+    )
+    chips = []
+    for i, num in enumerate(grid):
+        x = 200 + (i // 2) * step + (i % 2) * step / 2
+        y = front if i % 2 == 0 else back
+        box = rect(x, y, x + cw, y + chh, C["chip"])
+        pos_txt = place(
+            label(str(i + 1), "mono", 14, C["soft"], 0.1), x + 12, y + 27
+        )  # bold position
+        num_txt = place(
+            label(f"/ {car_no(num)}", "mono_reg", 13, C["soft"], 0.1),
+            pos_txt.get_right()[0] / U + 960 + 9,
+            y + 27,
+        )
+        txt = VGroup(pos_txt, num_txt)
+        chips.append(VGroup(box, txt))
+
+    ease_in, ease_out = rate_functions.ease_in_quad, rate_functions.ease_out_cubic
+    title_out = AnimationGroup(
+        FadeOut(
+            VGroup(name, tag_box, tag_txt), shift=LEFT * 60 * U, rate_func=ease_in
+        ),
+        FadeOut(track_line, shift=RIGHT * 120 * U, rate_func=ease_in),
+        FadeOut(footer, rate_func=ease_in),
+        # each band travels just far enough to clear the frame, so the narrow light
+        # bands slide visibly instead of shooting off in a couple of frames
+        LaggedStart(
+            *[
+                b.animate(rate_func=rate_functions.ease_in_sine).shift(
+                    RIGHT * d * U
                 )
-                for c in cards:
-                    self.remove(c.group, c.vec, c.img)
-            row_txt, pos = new_row, pos + len(row)
+                for b, d in zip(reversed(bands), (420, 480, 800, 1030))
+            ],
+            lag_ratio=0.1,
+        ),
+        FadeOut(base, rate_func=rate_functions.smooth),
+        run_time=1.2,
+    )
+    grid_in = AnimationGroup(
+        FadeIn(sub, shift=UP * 20 * U, rate_func=ease_out),
+        FadeIn(title, shift=UP * 30 * U, rate_func=ease_out),
+        FadeIn(badge, shift=LEFT * 30 * U, rate_func=ease_out),
+        FadeIn(bottom, rate_func=ease_out),
+        LaggedStart(
+            *[FadeIn(c, shift=UP * 10 * U, rate_func=ease_out) for c in chips],
+            lag_ratio=0.08,
+        ),
+        run_time=0.8,
+    )
+    scene.play(LaggedStart(title_out, grid_in, lag_ratio=0.55))
+    scene.remove(*bands, base)
 
-        # ---------------- outro ----------------
-        self.play(*[FadeOut(m) for m in self.mobjects if m is not gbg], run_time=0.8)
-        self.wait(0.3)
+    # ---------------- rows ----------------
+    row_txt = None
+    pos = 0
+    for r, row in enumerate(rows):
+        cards = [
+            Card(x0, pos + k + 1, num)
+            for k, (x0, num) in enumerate(zip((92, 980), row))
+        ]
+        new_row = place(
+            label(f"ROW {two(r + 1)}", "display", 40, C["text"]), 1716, 266, "c"
+        )
+        swaps = [FadeIn(new_row, shift=UP * 20 * U)]
+        if row_txt:
+            swaps.append(FadeOut(row_txt, shift=UP * 20 * U))
+        chip_anims = []
+        for i, c in enumerate(chips):
+            on = pos <= i < pos + len(row)
+            chip_anims += [
+                c[0].animate.set_fill(C["accent2"] if on else C["chip"]),
+                c[1].animate.set_color(C["text"] if on else C["soft"]),
+            ]
+        scene.play(
+            LaggedStart(*[c.animate_in(1.1) for c in cards], lag_ratio=0.15),
+            *swaps,
+            *chip_anims,
+            run_time=1.25,
+        )
+        scene.wait(ROW_HOLD)
+        if r < len(rows) - 1:
+            scene.play(
+                LaggedStart(*[c.animate_out(0.45) for c in cards], lag_ratio=0.1)
+            )
+            for c in cards:
+                scene.remove(c.group, c.vec, c.img)
+        row_txt, pos = new_row, pos + len(row)
+
+    # ---------------- outro ----------------
+    scene.play(*[FadeOut(m) for m in scene.mobjects if m is not gbg], run_time=0.8)
+    scene.wait(0.3)
 
 
 class FeatureRaceStart(RaceStart):

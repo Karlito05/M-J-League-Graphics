@@ -21,7 +21,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 # race_start sets up the bundled fonts and the 1920x1080 pixel helpers
-from race_start import P, U, label, place
+from race_start import P, U, label, place, short_name
 from manim import *
 
 import main as data
@@ -347,16 +347,6 @@ def camel(s):
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
     words = "".join(c if c.isalnum() else " " for c in s).split()
     return "".join(w[:1].upper() + w[1:] for w in words)
-
-
-def short_name(driver):
-    """First name, as in the mockup; full name if another driver shares it.
-    Anything that isn't in DRIVERS is shown exactly as written."""
-    if driver not in data.DRIVERS:
-        return driver
-    first = driver.split()[0]
-    same = [d for d in data.DRIVERS if d.split()[0] == first]
-    return first if len(same) == 1 else driver
 
 
 for _name in data.DRIVERS:
