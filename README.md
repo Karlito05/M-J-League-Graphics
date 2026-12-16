@@ -56,6 +56,43 @@ A full-quality render of both takes ~2–3 minutes.
 
 Add `-p` to open the video when it's done.
 
+## Overlays (replay bug, penalty bug, onboard name strap)
+
+```sh
+# everything (-t = transparent background)
+.venv/bin/manim -qh -t -a overlays.py
+
+# only some scenes: Replay, Penalty<nn><Name>, Onboard<Name>
+.venv/bin/manim -qh -t overlays.py Replay OnboardMartinKratochvil Penalty01HonzaJelinek
+```
+
+There is one scene per driver in `DRIVERS` (`Onboard` + name without accents or spaces)
+and one per penalty (`Penalty` + its number in the list + name).
+
+Penalties come from `PENALTIES` in `main.py`, one `(driver, penalty, reason)` per entry:
+
+```python
+PENALTIES = [
+    ("Honza Jelínek", "10s", "Irresponsible driving"),
+]
+```
+
+A driver from `DRIVERS` is shown by first name (full name when two drivers share it);
+anything else is shown exactly as written. The reason is shown in capitals.
+
+Output is a transparent 1080p60 `.mov` (QuickTime Animation, with alpha) per scene in
+`media/videos/overlays/1080p60/`, ready to drop on top of footage:
+
+- `Replay.mov` – top left, slides in from the left
+- `Penalty01HonzaJelinek.mov`, … – top right, slides in from the right
+- `OnboardMartinKratochvil.mov`, … – bottom right, slides in from the right
+
+Each sits flush against its screen edge, holds, then slides back out. Rendering everything takes under a minute.
+
+Heights, vertical positions and hold times are constants at the top of `overlays.py`
+(`*_TOP`, `*_HEIGHT`, `*_HOLD`, `IN_TIME`, `OUT_TIME`). Text that is too long shrinks to
+stay clear of the stripes.
+
 ## Tweaking
 
 Constants at the top of `race_start.py`:

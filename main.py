@@ -65,3 +65,10 @@ RACE = {"track": "Autodrom Most", "season": 6, "races": [3, 4]}
 
 FEATURE_RACE_GRID = [1, 15, 37, 24, 31, 77, 8]
 SPRINT_RACE_GRID = [8, 77, 31, 24, 37, 15, 1]
+
+# Penalty overlays (overlays.py renders one video per entry): (driver, penalty, reason).
+# A driver from DRIVERS is shown by first name (full name if the first name is shared);
+# anything else is shown exactly as written.
+PENALTIES = [
+    ("Honza Jelínek", "10s", "Irresponsible driving"),
+]

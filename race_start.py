@@ -29,6 +29,10 @@ _fc.write_text(
     '  <include ignore_missing="yes">/etc/fonts/fonts.conf</include>\n'
     # Quantico lacks some Czech letters (Č Ď Ě Ň Ť Ů): borrow them from Oxanium
     '  <alias binding="same"><family>Quantico</family><accept><family>Oxanium</family></accept></alias>\n'
+    # ...but Oxanium only comes in ExtraBold: regular-weight Quantico borrows from Space Grotesk
+    '  <match target="pattern"><test name="family"><string>Quantico</string></test>'
+    '<test name="weight" compare="less"><const>bold</const></test>'
+    '<edit name="family" mode="append" binding="same"><string>Space Grotesk</string></edit></match>\n'
     f"  <dir>{FONTS}</dir>\n  <cachedir>{BUILD / 'fontcache'}</cachedir>\n</fontconfig>\n"
 )
 os.environ["FONTCONFIG_FILE"] = str(_fc)
