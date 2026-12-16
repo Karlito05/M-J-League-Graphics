@@ -63,33 +63,35 @@ CAR_MODEL = "Tatuus F4-T421"
 
 RACE = {"track": "Autodrom Most", "season": 6, "races": [3, 4]}
 
-FEATURE_RACE_GRID = [1, 15, 37, 24, 31, 77, 8]
-SPRINT_RACE_GRID = [8, 77, 31, 24, 37, 15, 1]
+FEATURE_RACE_GRID = [1, 15, 24, 31, 8, 42, 37, 55, 56, 19]
+SPRINT_RACE_GRID = [19, 31, 56, 55, 8, 24, 37, 15, 1, 42]
 
 # Race results: car numbers in finishing order (winner first). results.py shows the
 # podium as cards and everyone else in a list that scrolls when it doesn't fit.
-FEATURE_RACE_RESULTS = [15, 1, 37, 24, 31, 77, 8, 42, 55, 19, 56, 23]
-SPRINT_RACE_RESULTS = [8, 77, 31, 1, 24, 15, 37, 55, 42, 23, 19, 56]
+FEATURE_RACE_RESULTS = [1, 15, 37, 24, 8, 55, 56, 31, 19, 42]
+SPRINT_RACE_RESULTS = [1, 8, 42, 31, 37, 55, 19, 15, 56, 24]
 
 # Championship points after both races (order doesn't matter, it's sorted by points)
 CHAMPIONSHIP_STANDINGS = {
-    "Karel Lukeš": 55,
-    "Lukáš Milek": 42,
-    "Jakub Müller": 37,
-    "Luke Kulich": 36,
-    "Hynek Horký": 25,
-    "Honza Jelínek": 22,
-    "Richard Žáček": 18,
-    "Kristián Kaňok": 12,
-    "Jakub Motyka": 9,
-    "Kryštof Jurda": 6,
-    "Martin Kratochvíl": 4,
-    "Miroslav Michna": 1,
+    "Karel Lukeš": 24,
+    "Lukáš Milek": 11,
+    "Jakub Müller": 8,
+    "Luke Kulich": 10,
+    "Hynek Horký": 3,
+    "Honza Jelínek": 0,
+    "Richard Žáček": 4,
+    "Kristián Kaňok": 2,
+    "Jakub Motyka": 0,
+    "Kryštof Jurda": 0,
+    "Martin Kratochvíl": 0,
+    "Miroslav Michna": 0,
 }
 
 # Penalty overlays (overlays.py renders one video per entry): (driver, penalty, reason).
 # A driver from DRIVERS is shown by first name (full name if the first name is shared);
 # anything else is shown exactly as written.
 PENALTIES = [
-    ("Honza Jelínek", "10s", "Irresponsible driving"),
+    ("Karel Lukeš", "10s", "Causing a collision"),
+    ("Lukáš Milek", "10s", "Unsafe rejoin"),
+    ("Hynek Horký", "30s", "Speeding in the pit lane"),
 ]
