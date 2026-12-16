@@ -1,18 +1,9 @@
 """
-Race results (feature & sprint) and championship standings, rendered with Manim.
+Race results (podium cards + a paging list) and championship standings pages,
+used by the Intermission and Outro scenes in broadcast.py.
 
-Scenes:
-    FeatureResults          feature race results, then straight into the sprint race
-                            start (title card + starting grid) in one continuous video
-    SprintResults           sprint race results, then the championship standings
-    ChampionshipStandings   the standings on their own
-
-Render (1080p60):
-    manim -qh results.py FeatureResults SprintResults
-
-All data comes from main.py: FEATURE_RACE_RESULTS / SPRINT_RACE_RESULTS (car numbers
-in finishing order) and CHAMPIONSHIP_STANDINGS (driver -> points). The podium gets
-cards; everyone else goes in a list that scrolls a page at a time when it doesn't fit.
+Data comes from main.py: FEATURE_RACE_RESULTS / SPRINT_RACE_RESULTS (car numbers
+in finishing order) and CHAMPIONSHIP_STANDINGS (driver -> points).
 """
 
 import main as data
@@ -39,6 +30,7 @@ from race_start import (
     play_race_start,
     rect,
     short_name,
+    slide_in,
     two,
 )
 from manim import *
@@ -108,6 +100,9 @@ class Titles:
 
     def all(self):
         return [self.sub, self.title, self.box, self.badge, self.rule]
+
+    def sections(self):
+        return [VGroup(self.sub, self.title), VGroup(self.box, self.badge), self.rule]
 
     def anim_in(self):
         ease = rate_functions.ease_out_cubic
@@ -286,6 +281,12 @@ class ResultsPage:
             lag_ratio=0.3,
         )
 
+    def sections(self):
+        """Final-state pieces for sliding in, left to right."""
+        cards = sorted((c.group for c in self.cards), key=lambda g: g.get_left()[0])
+        shown = self.list.rows[: self.list.visible]
+        return [*self.titles.sections(), *cards, Group(self.border, *shown)]
+
     def show(self, scene):
         scene.wait(HOLD)
         if self.list.scroll(scene):
@@ -398,6 +399,10 @@ class StandingsPage:
             lag_ratio=0.3,
         )
 
+    def sections(self):
+        shown = self.list.rows[: self.list.visible]
+        return [*self.titles.sections(), self.card.group, Group(self.head, *shown)]
+
     def show(self, scene):
         scene.wait(HOLD)
         if self.list.scroll(scene):
@@ -405,58 +410,23 @@ class StandingsPage:
 
 
 # --------------------------------------------------------------------------- #
-#  Scenes
+#  Opening and closing a page
 # --------------------------------------------------------------------------- #
 def open_page(scene, season_race):
     """Grid background + header (not yet shown)."""
     scene.camera.background_color = C["bg"]
     gbg = frame_image(background()).set_z_index(-3)
-    scene.add(gbg)
     return gbg, make_header(season_race).set_z_index(Z_FRAME)
 
 
-def outro(scene, gbg):
+def fade_out(scene, gbg):
+    """End of the broadcast: everything fades, leaving the background."""
     scene.play(*[FadeOut(m) for m in scene.mobjects if m is not gbg], run_time=0.8)
     scene.wait(0.3)
 
 
-def header_in(header):
-    return FadeIn(header, shift=DOWN * 20 * U, rate_func=rate_functions.ease_out_cubic)
-
-
-class FeatureResults(Scene):
-    """Feature race results, then the sprint race start (title card + grid)."""
-
-    def construct(self):
-        gbg, header = open_page(self, data.RACE["races"][0])
-        page = ResultsPage(0)
-        self.play(header_in(header), page.anim_in(self))
-        page.show(self)
-        play_race_start(self, 1, carry=(gbg, header, page.anim_out(), page.leftovers()))
-
-
-class SprintResults(Scene):
-    """Sprint race results, then the championship standings."""
-
-    def construct(self):
-        gbg, header = open_page(self, data.RACE["races"][1])
-        page = ResultsPage(1)
-        self.play(header_in(header), page.anim_in(self))
-        page.show(self)
-
-        table = StandingsPage(badge_box=page.titles.box)
-        self.play(
-            LaggedStart(page.anim_out(keep_box=True), table.anim_in(self), lag_ratio=0.4)
-        )
-        self.remove(*page.leftovers(keep_box=True))
-        table.show(self)
-        outro(self, gbg)
-
-
-class ChampionshipStandings(Scene):
-    def construct(self):
-        gbg, header = open_page(self, data.RACE["races"][1])
-        table = StandingsPage()
-        self.play(header_in(header), table.anim_in(self))
-        table.show(self)
-        outro(self, gbg)
+def enter(scene, gbg, header, page):
+    """Background, header and the page's sections slide in from the right; rows
+    waiting to scroll in are added once everything has arrived."""
+    slide_in(scene, [gbg, header, *page.sections()])
+    page.list.add_waiting(scene)

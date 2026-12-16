@@ -1,9 +1,7 @@
 """
-Race-start broadcast graphic (title card + starting grid), rendered with Manim.
-
-Render (1080p60):
-    manim -qh race_start.py FeatureRaceStart
-    manim -qh race_start.py SprintRaceStart
+Race-start graphic (title card + starting grid) and the shared building blocks of
+every full-screen graphic: fonts, palette, pixel helpers, header, car panels,
+slide in / slide out. The scenes themselves are in broadcast.py.
 
 All data comes from the globals in main.py (DRIVERS, DRIVER_NUMS, RACE,
 FEATURE_RACE_GRID, SPRINT_RACE_GRID). Optional extras main.py may define:
@@ -491,17 +489,50 @@ class Card:
         return UpdateFromAlphaFunc(self.group, upd, run_time=run_time)
 
 
-class RaceStart(Scene):
-    RACE_INDEX = 0  # 0 = feature race, 1 = sprint race
+SLIDE_TIME = 1.5  # whole sequence of sections sliding in / out
+SLIDE_EACH = 0.8  # one section's own slide
 
-    def construct(self):
-        self.camera.background_color = C["bg"]
-        play_race_start(self, self.RACE_INDEX)
+
+def _lagged(anims):
+    n = len(anims)
+    lag = 0 if n < 2 else (SLIDE_TIME / SLIDE_EACH - 1) / (n - 1)
+    return LaggedStart(*anims, lag_ratio=lag, run_time=SLIDE_TIME)
+
+
+def slide_in(scene, sections):
+    """Sections (first = background) slide in from the right one after another,
+    over the race footage. Render with -t so the footage shows around them."""
+    w = config.frame_width
+    for m in sections:
+        m.shift(RIGHT * w)
+    scene.add(*sections)
+    ease = rate_functions.ease_out_cubic
+    scene.play(_lagged([m.animate(rate_func=ease).shift(LEFT * w) for m in sections]))
+
+
+def slide_out(scene, background, sections=()):
+    """Everything slides out to the right, revealing the race footage: the given
+    sections rightmost first, then whatever else is on screen (header, rules) as
+    one piece, the background last so it never leaves ahead of the content."""
+    w = config.frame_width
+    covered = {id(m) for sec in [background, *sections] for m in sec.get_family()}
+    rest = [m for m in scene.mobjects if id(m) not in covered]
+    order = sorted(sections, key=lambda m: -m.get_right()[0])
+    if rest:
+        order.append(Group(*rest))
+    ease = rate_functions.ease_in_cubic
+    scene.play(
+        _lagged([m.animate(rate_func=ease).shift(RIGHT * w) for m in [*order, background]])
+    )
+    scene.clear()
+    scene.wait(0.1)
 
 
 def play_race_start(scene, idx, carry=None):
-    """Title card + starting grid for race `idx` (0 = feature, 1 = sprint).
+    """Title card + starting grid for race `idx` (0 = feature, 1 = sprint), ending by
+    sliding out to the right over the race footage.
 
+    Without `carry` it opens the broadcast: the header fades in as the bands sweep in.
     carry = (gbg, header, exit_anim, leftovers) continues from another graphic that is
     on screen over the grid background `gbg` with `header` showing: exit_anim plays as
     the title card comes in, then `leftovers` are removed from the scene."""
@@ -518,8 +549,8 @@ def play_race_start(scene, idx, carry=None):
     if carry is None:
         gbg = frame_image(grid_background())
         gbg.set_z_index(-3)
-        scene.add(gbg, base)  # grid background waits underneath the title background
         header = make_header(season_race)
+        scene.add(gbg, base)  # grid background waits underneath the title background
     else:
         gbg, header, exit_anim, leftovers = carry
 
@@ -686,13 +717,13 @@ def play_race_start(scene, idx, carry=None):
         row_txt, pos = new_row, pos + len(row)
 
     # ---------------- outro ----------------
-    scene.play(*[FadeOut(m) for m in scene.mobjects if m is not gbg], run_time=0.8)
-    scene.wait(0.3)
-
-
-class FeatureRaceStart(RaceStart):
-    RACE_INDEX = 0
-
-
-class SprintRaceStart(RaceStart):
-    RACE_INDEX = 1
+    slide_out(
+        scene,
+        gbg,
+        [
+            *[c.group for c in cards],
+            VGroup(sub, title),
+            VGroup(badge, row_txt),
+            VGroup(bottom, *chips),
+        ],
+    )

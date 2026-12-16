@@ -1,6 +1,7 @@
-# Liga graphics – race start video
+# Liga graphics
 
-Renders the race-start broadcast graphic (title card + starting grid) as a video with [Manim](https://www.manim.community/).
+Renders the league's broadcast graphics as videos with [Manim](https://www.manim.community/):
+the intro / intermission / outro full-screen graphics and the replay, penalty and onboard overlays.
 
 ## Setup (once)
 
@@ -43,31 +44,31 @@ Every number in the grids needs a matching jpg.
 
 ## Rendering
 
-```sh
-# full quality, 1080p60
-.venv/bin/manim -qh race_start.py FeatureRaceStart SprintRaceStart
+The full-screen graphics are three videos, all in `broadcast.py`:
 
+| Scene          | What it shows                                        | Start            | End              |
+| -------------- | ---------------------------------------------------- | ---------------- | ---------------- |
+| `Intro`        | Feature race start (title card + starting grid)      | fades in         | slides out       |
+| `Intermission` | Feature race results → sprint race start             | slides in        | slides out       |
+| `Outro`        | Sprint race results → championship standings         | slides in        | fades out        |
+
+Sliding in and out happens section by section from/to the right, over the race footage.
+Render with `-t` (transparent background) so the footage shows through; the output is
+then a `.mov` with alpha.
+
+```sh
 # quick low-res preview
-.venv/bin/manim -ql race_start.py FeatureRaceStart
+.venv/bin/manim -ql -t -a broadcast.py
+
+# full quality, 1080p60 (takes several minutes)
+.venv/bin/manim -qh -t -a broadcast.py
+.venv/bin/manim -qh -t broadcast.py Intermission     # or just one
 ```
 
-Output lands in `media/videos/race_start/<quality>/FeatureRaceStart.mp4` (and `SprintRaceStart.mp4`).
-A full-quality render of both takes ~2–3 minutes.
-
+Output lands in `media/videos/broadcast/<quality>/Intro.mov`, `Intermission.mov`, `Outro.mov`.
 Add `-p` to open the video when it's done.
 
-## Race results & championship standings
-
-```sh
-.venv/bin/manim -qh results.py FeatureResults SprintResults
-```
-
-- `FeatureResults` – feature race results, then a smooth transition straight into the
-  sprint race start (title card + starting grid), all in one video
-- `SprintResults` – sprint race results, then a transition into the championship standings
-- `ChampionshipStandings` – the standings on their own
-
-Data in `main.py`:
+### Results & standings data
 
 | Variable                 | What it is                                              |
 | ------------------------ | ------------------------------------------------------- |
@@ -77,8 +78,9 @@ Data in `main.py`:
 
 The top three get podium cards with their car; everyone else is listed on the right.
 When there are more drivers than fit (4 rows in the results, 5 in the standings) the
-list scrolls up a full page (4 or 5 rows) at a time. Timing constants are at the top of `results.py`
-(`HOLD`, `SCROLL_TIME`, `SCROLL_HOLD`, `END_HOLD`).
+list scrolls up a full page at a time. Timing constants are at the top of `results.py`
+(`HOLD`, `SCROLL_TIME`, `SCROLL_HOLD`, `END_HOLD`); the slide timing is `SLIDE_TIME`
+and `SLIDE_EACH` in `race_start.py`.
 
 ## Overlays (replay bug, penalty bug, onboard name strap)
 
