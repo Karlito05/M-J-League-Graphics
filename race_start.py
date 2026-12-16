@@ -222,12 +222,28 @@ def frame_image(arr):
 
 
 def grid_background():
+    """The grid background as one flat image (its layers combined)."""
+    out = Image.new("RGBA", (1920, 1080))
+    for arr in grid_layers():
+        out.alpha_composite(Image.fromarray(arr))
+    return np.asarray(out)
+
+
+def grid_layers():
+    """The grid background as three layers that can move separately:
+    dark indigo base, lighter indigo band, hairlines."""
     w, h = 1920, 1080
-    img = _layer(w, h, rgb(C["bg"]))
-    band = [(1545, 0), (w, 0), (w, h), (1050, h)]
-    _poly(img, band, rgb(C["band"]))
-    img.alpha_composite(_lines(w, h, 0.458, 92, (255, 255, 255, 12)))
-    return _done(img, w, h)
+    dark = _layer(w, h, rgb(C["bg"]))
+    band = _poly(_layer(w, h), [(1545, 0), (w, 0), (w, h), (1050, h)], rgb(C["band"]))
+    lines = _lines(w, h, 0.458, 92, (255, 255, 255, 12))
+    return [_done(img, w, h) for img in (dark, band, lines)]
+
+
+def grid_background_mob():
+    """Grid background as a Group of its layers (bottom-most first, z -3 .. -2.8)."""
+    g = Group(*[frame_image(a).set_z_index(-3 + 0.1 * k) for k, a in enumerate(grid_layers())])
+    g.layered = True  # slide_in / slide_out move each layer on its own
+    return g
 
 
 def title_base():
@@ -493,6 +509,10 @@ SLIDE_TIME = 1.5  # whole sequence of sections sliding in / out
 SLIDE_EACH = 0.8  # one section's own slide
 
 
+def _layers(m):
+    return list(m.submobjects) if getattr(m, "layered", False) else [m]
+
+
 def _lagged(anims):
     n = len(anims)
     lag = 0 if n < 2 else (SLIDE_TIME / SLIDE_EACH - 1) / (n - 1)
@@ -503,6 +523,7 @@ def slide_in(scene, sections):
     """Sections (first = background) slide in from the right one after another,
     over the race footage. Render with -t so the footage shows around them."""
     w = config.frame_width
+    sections = [part for m in sections for part in _layers(m)]
     for m in sections:
         m.shift(RIGHT * w)
     scene.add(*sections)
@@ -513,7 +534,8 @@ def slide_in(scene, sections):
 def slide_out(scene, background, sections=()):
     """Everything slides out to the right, revealing the race footage: the given
     sections rightmost first, then whatever else is on screen (header, rules) as
-    one piece, the background last so it never leaves ahead of the content."""
+    one piece, the background last (its layers top-most first) so it never leaves
+    ahead of the content."""
     w = config.frame_width
     covered = {id(m) for sec in [background, *sections] for m in sec.get_family()}
     rest = [m for m in scene.mobjects if id(m) not in covered]
@@ -521,9 +543,8 @@ def slide_out(scene, background, sections=()):
     if rest:
         order.append(Group(*rest))
     ease = rate_functions.ease_in_cubic
-    scene.play(
-        _lagged([m.animate(rate_func=ease).shift(RIGHT * w) for m in [*order, background]])
-    )
+    order += reversed(_layers(background))
+    scene.play(_lagged([m.animate(rate_func=ease).shift(RIGHT * w) for m in order]))
     scene.clear()
     scene.wait(0.1)
 
@@ -547,8 +568,7 @@ def play_race_start(scene, idx, carry=None):
     # fixed layer order: grid bg < title bg < bands < everything else (z 0)
     base.set_z_index(-2)
     if carry is None:
-        gbg = frame_image(grid_background())
-        gbg.set_z_index(-3)
+        gbg = grid_background_mob()
         header = make_header(season_race)
         scene.add(gbg, base)  # grid background waits underneath the title background
     else:

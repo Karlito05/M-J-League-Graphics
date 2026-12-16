@@ -20,14 +20,13 @@ from race_start import (
     CarPanel,
     P,
     car_no,
-    frame_image,
     grid_background,
+    grid_background_mob,
     hline,
     label,
     make_header,
     mono_row,
     place,
-    play_race_start,
     rect,
     short_name,
     slide_in,
@@ -87,7 +86,6 @@ class Titles:
     def __init__(self, sub_parts, title, badge, badge_box=None):
         self.sub = mono_row(sub_parts, 17, C["soft"], 92, 195)
         self.title = place(label(title, "display", 70, C["text"]), 92, 285)
-        self.own_box = badge_box is None
         self.box = badge_box or VGroup(
             rect(1604, 202, 1828, 270, C["badge"]),
             rect(1604, 202, 1609, 270, C["accent"]),
@@ -105,16 +103,14 @@ class Titles:
         return [VGroup(self.sub, self.title), VGroup(self.box, self.badge), self.rule]
 
     def anim_in(self):
+        """For a page taking over from another: the badge box and rule stay on screen."""
         ease = rate_functions.ease_out_cubic
-        anims = [
+        return AnimationGroup(
             FadeIn(self.sub, shift=UP * 20 * U, rate_func=ease),
             FadeIn(self.title, shift=UP * 30 * U, rate_func=ease),
             FadeIn(self.badge, shift=LEFT * 30 * U, rate_func=ease),
-        ]
-        if self.own_box:
-            anims += [FadeIn(self.box, shift=LEFT * 30 * U, rate_func=ease)]
-            anims += [FadeIn(self.rule, rate_func=ease)]
-        return AnimationGroup(*anims, run_time=0.8)
+            run_time=0.8,
+        )
 
     def anim_out(self, keep_box=False):
         ease = rate_functions.ease_in_quad
@@ -270,17 +266,6 @@ class ResultsPage:
         if not rest:
             self.border.set_opacity(0)
 
-    def anim_in(self, scene):
-        self.list.add_waiting(scene)
-        return LaggedStart(
-            self.titles.anim_in(),
-            LaggedStart(*[c.animate_in(1.1) for c in self.cards], lag_ratio=0.2),
-            AnimationGroup(
-                GrowFromEdge(self.border, LEFT, run_time=0.5), self.list.anim_in()
-            ),
-            lag_ratio=0.3,
-        )
-
     def sections(self):
         """Final-state pieces for sliding in, left to right."""
         cards = sorted((c.group for c in self.cards), key=lambda g: g.get_left()[0])
@@ -363,7 +348,9 @@ def standings_row(rank, driver, points, gap, slot):
 
 
 class StandingsPage:
-    def __init__(self, badge_box=None):
+    """Takes over from a results page, keeping its badge box (see Outro)."""
+
+    def __init__(self, badge_box):
         a, b = data.RACE["races"]
         self.titles = Titles(
             [f"AFTER RACE {a} & {b}"], "CHAMPIONSHIP STANDINGS", "OVERALL", badge_box
@@ -399,10 +386,6 @@ class StandingsPage:
             lag_ratio=0.3,
         )
 
-    def sections(self):
-        shown = self.list.rows[: self.list.visible]
-        return [*self.titles.sections(), self.card.group, Group(self.head, *shown)]
-
     def show(self, scene):
         scene.wait(HOLD)
         if self.list.scroll(scene):
@@ -415,13 +398,14 @@ class StandingsPage:
 def open_page(scene, season_race):
     """Grid background + header (not yet shown)."""
     scene.camera.background_color = C["bg"]
-    gbg = frame_image(background()).set_z_index(-3)
+    gbg = grid_background_mob()
     return gbg, make_header(season_race).set_z_index(Z_FRAME)
 
 
 def fade_out(scene, gbg):
     """End of the broadcast: everything fades, leaving the background."""
-    scene.play(*[FadeOut(m) for m in scene.mobjects if m is not gbg], run_time=0.8)
+    keep = {id(m) for m in gbg.get_family()}
+    scene.play(*[FadeOut(m) for m in scene.mobjects if id(m) not in keep], run_time=0.8)
     scene.wait(0.3)
 
 
