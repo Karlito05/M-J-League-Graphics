@@ -538,7 +538,15 @@ def slide_out(scene, background, sections=()):
     ahead of the content."""
     w = config.frame_width
     covered = {id(m) for sec in [background, *sections] for m in sec.get_family()}
-    rest = [m for m in scene.mobjects if id(m) not in covered]
+
+    def uncovered(m):
+        # Groups left in the scene by earlier animations can hold pieces of a section;
+        # moving such a group as well would fight the section's own slide (a jump).
+        if not any(id(x) in covered for x in m.get_family()):
+            return [m]
+        return [u for sub in m.submobjects for u in uncovered(sub)]
+
+    rest = [u for m in scene.mobjects for u in uncovered(m)]
     order = sorted(sections, key=lambda m: -m.get_right()[0])
     if rest:
         order.append(Group(*rest))
